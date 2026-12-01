@@ -1,0 +1,53 @@
+
+name: Enterprise CI-CD Pipeline
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Automated Tests
+        shell: bash
+        run: |
+          set +e
+          python -m unittest discover -s tests -v > test-output.log 2>&1
+          test_status=$?
+          cat test-output.log
+
+          if [ "$test_status" -ne 0 ]; then
+            python scripts/ai_failure_analyzer.py "$(cat test-output.log)"
+            exit "$test_status"
+          fi
+
+      - name: Build Docker Image
+        shell: bash
+        run: |
+          set +e
+          docker build -t ai-enterprise-cicd:${{ github.sha }} . > docker-build.log 2>&1
+          build_status=$?
+          cat docker-build.log
+
+          if [ "$build_status" -ne 0 ]; then
+            python scripts/ai_failure_analyzer.py "$(cat docker-build.log)"
+            exit "$build_status"
+          fi
