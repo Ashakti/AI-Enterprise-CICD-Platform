@@ -4,29 +4,44 @@ import sys
 def analyze_failure(error_message):
     error = error_message.lower()
 
-    print("\n===== AI-ASSISTED PIPELINE FAILURE ANALYSIS =====")
+    print("\n========== CI/CD FAILURE ANALYSIS ==========")
 
-    if "modulenotfounderror" in error:
-        print("Issue: Required Python module is missing.")
-        print("Suggested Fix: Check requirements.txt and install dependencies.")
+    if "modulenotfounderror" in error or "no module named" in error:
+        issue = "Required Python module is missing."
+        fix = "Check requirements.txt and install the missing dependency."
 
-    elif "assertionerror" in error:
-        print("Issue: Automated test assertion failed.")
-        print("Suggested Fix: Review application logic and expected test results.")
+    elif "dockerfile" in error or "docker build" in error:
+        issue = "Docker image build problem."
+        fix = "Verify Dockerfile instructions, dependencies and file paths."
 
-    elif "dockerfile" in error:
-        print("Issue: Docker build configuration problem.")
-        print("Suggested Fix: Verify Dockerfile instructions and file paths.")
+    elif "unauthorized" in error or "authentication required" in error:
+        issue = "Docker Hub authentication failed."
+        fix = "Verify DOCKERHUB_USERNAME and DOCKERHUB_TOKEN GitHub secrets."
 
     elif "permission denied" in error:
-        print("Issue: Permission problem detected.")
-        print("Suggested Fix: Review file permissions and workflow access.")
+        issue = "Permission problem detected."
+        fix = "Review file permissions and GitHub Actions permissions."
+
+    elif "connection refused" in error:
+        issue = "Application connection failed."
+        fix = "Check whether the application or required service is running."
+
+    elif "timeout" in error:
+        issue = "Pipeline operation timed out."
+        fix = "Check network connectivity and increase timeout if necessary."
+
+    elif "assertionerror" in error or "test failed" in error:
+        issue = "Automated test failed."
+        fix = "Review application code and expected test results."
 
     else:
-        print("Issue: Unknown pipeline failure.")
-        print("Suggested Fix: Review the complete GitHub Actions error logs.")
+        issue = "Unknown pipeline failure."
+        fix = "Review the complete GitHub Actions error logs."
 
-    print("=================================================")
+    print("Detected Issue:", issue)
+    print("Suggested Fix:", fix)
+    print("============================================")
+
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:

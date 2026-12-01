@@ -32,14 +32,12 @@ jobs:
           set +e
           python -m unittest discover -s tests -v > test-output.log 2>&1
           test_status=$?
+          echo "$test_status" > test-status.txt
           cat test-output.log
-
-          if [ "$test_status" -ne 0 ]; then
-            python scripts/ai_failure_analyzer.py "$(cat test-output.log)"
-            exit "$test_status"
-          fi
+          exit "$test_status"
 
       - name: Login to Docker Hub
+        id: docker_login
         if: github.event_name == 'push'
         uses: docker/login-action@v3
         with:
@@ -47,6 +45,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build and Push Docker Image
+        id: build_push
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -54,3 +53,23 @@ jobs:
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/ai-enterprise-cicd-platform:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/ai-enterprise-cicd-platform:${{ github.sha }}
+
+      - name: AI-Assisted Pipeline Failure Analysis
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f test-status.txt ] && [ "$(cat test-status.txt)" != "0" ]; then
+            echo "Analyzing automated test failure..."
+            python scripts/ai_failure_analyzer.py "$(cat test-output.log)"
+
+          elif [ "${{ steps.docker_login.outcome }}" = "failure" ]; then
+            echo "Analyzing Docker Hub login failure..."
+            python scripts/ai_failure_analyzer.py "unauthorized: Docker Hub authentication failed"
+
+          elif [ "${{ steps.build_push.outcome }}" = "failure" ]; then
+            echo "Analyzing Docker image build or push failure..."
+            python scripts/ai_failure_analyzer.py "Docker build failed: Docker image build or push error"
+
+          else
+            python scripts/ai_failure_analyzer.py "Unknown CI/CD pipeline failure"
+          fi
